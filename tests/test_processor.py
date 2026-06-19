@@ -52,9 +52,7 @@ async def test_schema_violation_routes_to_dlq(processor: Processor) -> None:
 
 
 async def test_batch_ingest_all_accepted(processor: Processor) -> None:
-    batch = json.dumps(
-        [_valid_event_dict("batch-1"), _valid_event_dict("batch-2")]
-    ).encode()
+    batch = json.dumps([_valid_event_dict("batch-1"), _valid_event_dict("batch-2")]).encode()
     result = await processor.ingest_batch(batch)
     assert result.total == 2
     assert result.accepted == 2
