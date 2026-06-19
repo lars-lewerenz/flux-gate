@@ -60,6 +60,8 @@ uv run ruff format .
 uv run mypy src
 ```
 
+CI runs the same checks on every push and pull request to `main` via [GitHub Actions](.github/workflows/ci.yml).
+
 ## Configuration
 
 Environment variables (via `pydantic-settings`):
