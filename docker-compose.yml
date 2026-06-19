@@ -1,0 +1,23 @@
+services:
+  flux-gate:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      DUCKDB_PATH: /data/fluxgate.duckdb
+    volumes:
+      - fluxgate-data:/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  fluxgate-data:

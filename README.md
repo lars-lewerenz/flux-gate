@@ -1,10 +1,71 @@
 ## Overview
-FluxGate is a high-performance, asynchronous data pipeline designed to ingest, validate, and route continuous streams of telemetry from distributed systems. 
+
+FluxGate is a high-performance, asynchronous data pipeline designed to ingest, validate, and route continuous streams of telemetry from distributed systems.
 
 Built to sit between chaotic network firehoses and pristine analytical databases, FluxGate acts as a reliable ledger. It guarantees data integrity through strict schema validation and deterministic deduplication. It does not crash on malformed network payloads; it isolates them.
 
 ### Core Engineering Principles
+
 * **Non-Blocking I/O:** Fully asynchronous event loop powered by `asyncio` to handle thousands of concurrent state updates without thread starvation.
 * **Strict Boundary Validation:** `Pydantic v2` enforces rigid structural schemas at the network edge, intelligently routing invalid JSON payloads to a dedicated Dead-Letter Queue (DLQ).
 * **Idempotent Storage:** An abstract sink architecture (supporting DuckDB, Postgres, or distributed message brokers) ensures that duplicate network deliveries never result in duplicate database records.
 * **Deterministic Tooling:** Dependency management and formatting are strictly governed by `uv` and `ruff`, guaranteeing instantaneous, reproducible builds.
+
+## Quickstart (local)
+
+```bash
+uv sync
+uv run flux-gate
+```
+
+In another terminal:
+
+```bash
+curl -X POST http://localhost:8080/ingest \
+  -H "Content-Type: application/json" \
+  -d '{"event_id":"abc-1","timestamp":"2026-01-01T00:00:00Z","source":"demo","kind":"metric","payload":{"value":42}}'
+```
+
+## Quickstart (OrbStack / Docker Compose)
+
+```bash
+docker compose up --build -d
+./scripts/smoke-test.sh
+docker compose down
+```
+
+Add `-v` to `docker compose down` to wipe the DuckDB volume.
+
+## API
+
+| Endpoint | Method | Description |
+|---|---|---|
+| `/health` | GET | Liveness probe |
+| `/ingest` | POST | Ingest a telemetry event (raw JSON body) |
+
+**Ingest responses:**
+
+| Status | HTTP | Meaning |
+|---|---|---|
+| `accepted` | 201 | New event stored |
+| `duplicate` | 200 | `event_id` already exists (idempotent) |
+| `dlq` | 202 | Invalid JSON or schema — routed to DLQ |
+
+## Development
+
+```bash
+uv run pytest
+uv run ruff check .
+uv run ruff format .
+uv run mypy src
+```
+
+## Configuration
+
+Environment variables (via `pydantic-settings`):
+
+| Variable | Default | Description |
+|---|---|---|
+| `HOST` | `0.0.0.0` | Bind address |
+| `PORT` | `8080` | Listen port |
+| `DUCKDB_PATH` | `./data/fluxgate.duckdb` | DuckDB file path |

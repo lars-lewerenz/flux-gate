@@ -1,0 +1,17 @@
+# FluxGate Project Constraints
+
+## Package Management & Tooling
+- This project strictly uses `uv` for package management. 
+- NEVER output `pip install`, `poetry run`, or `python -m venv` commands.
+- To add dependencies, output: `uv add <package>`
+- To run commands, output: `uv run <command>`
+- Use `ruff` for all formatting and linting. NEVER suggest `black`, `flake8`, or `isort`.
+- Use `mypy` for static type checking. All functions must have strict type hints.
+
+## Architecture & Code Style
+- This is an asynchronous data pipeline. NEVER write synchronous I/O code. 
+- You MUST use `asyncio` for all networking and file operations.
+- All data validation must be handled by `pydantic` v2.
+
+## Testing
+- All tests must be written using `pytest` and `pytest-asyncio`.
