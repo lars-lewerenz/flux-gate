@@ -1,3 +1,7 @@
+# FluxGate
+
+[![CI](https://github.com/lars-lewerenz/flux-gate/actions/workflows/ci.yml/badge.svg)](https://github.com/lars-lewerenz/flux-gate/actions/workflows/ci.yml)
+
 ## Overview
 
 FluxGate is a high-performance, asynchronous data pipeline designed to ingest, validate, and route continuous streams of telemetry from distributed systems.
@@ -60,7 +64,7 @@ uv run ruff format .
 uv run mypy src
 ```
 
-CI runs the same checks on every push and pull request to `main` via [GitHub Actions](.github/workflows/ci.yml).
+CI runs lint, type checks, tests, and a Docker image build with smoke test on every push and pull request to `main` via [GitHub Actions](.github/workflows/ci.yml).
 
 ## Configuration
 
