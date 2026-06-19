@@ -53,4 +53,15 @@ echo "Ingesting invalid JSON ..."
 post_ingest "{bad json"
 assert_status "202"
 
+echo "Batch ingesting events ..."
+BATCH_PAYLOAD="[{\"event_id\":\"${EVENT_ID}-batch-1\",\"timestamp\":\"2026-01-01T00:00:00Z\",\"source\":\"smoke\",\"kind\":\"test\",\"payload\":{\"ok\":true}},{\"event_id\":\"${EVENT_ID}-batch-2\",\"timestamp\":\"2026-01-01T00:00:00Z\",\"source\":\"smoke\",\"kind\":\"test\",\"payload\":{\"ok\":true}}]"
+code=$(curl -s -o /tmp/fluxgate-batch.json -w "%{http_code}" -X POST "${BASE_URL}/ingest/batch" \
+  -H "Content-Type: application/json" \
+  -d "${BATCH_PAYLOAD}")
+if [[ "${code}" != "201" ]]; then
+  echo "Expected batch 201, got ${code}: $(cat /tmp/fluxgate-batch.json)" >&2
+  exit 1
+fi
+rm -f /tmp/fluxgate-batch.json
+
 echo "Smoke test passed."

@@ -46,14 +46,39 @@ Add `-v` to `docker compose down` to wipe the DuckDB volume.
 |---|---|---|
 | `/health` | GET | Liveness probe |
 | `/ingest` | POST | Ingest a telemetry event (raw JSON body) |
+| `/ingest/batch` | POST | Ingest multiple events (JSON array body) |
 
-**Ingest responses:**
+**Single ingest responses:**
 
 | Status | HTTP | Meaning |
 |---|---|---|
 | `accepted` | 201 | New event stored |
 | `duplicate` | 200 | `event_id` already exists (idempotent) |
 | `dlq` | 202 | Invalid JSON or schema — routed to DLQ |
+
+**Batch ingest responses:**
+
+Request body must be a JSON array of event objects. The response includes summary counts and per-item results:
+
+```json
+{
+  "total": 2,
+  "accepted": 1,
+  "duplicate": 0,
+  "dlq": 1,
+  "results": [
+    {"index": 0, "status": "accepted", "event_id": "evt-1"},
+    {"index": 1, "status": "dlq", "event_id": null}
+  ]
+}
+```
+
+| Condition | HTTP |
+|---|---|
+| All items accepted | 201 |
+| No DLQ items (duplicates and/or accepted) | 200 |
+| At least one DLQ item | 202 |
+| Batch exceeds `MAX_BATCH_SIZE` | 413 |
 
 ## Development
 
@@ -75,3 +100,4 @@ Environment variables (via `pydantic-settings`):
 | `HOST` | `0.0.0.0` | Bind address |
 | `PORT` | `8080` | Listen port |
 | `DUCKDB_PATH` | `./data/fluxgate.duckdb` | DuckDB file path |
+| `MAX_BATCH_SIZE` | `1000` | Maximum events per batch request |

@@ -21,3 +21,17 @@ class IngestStatus(StrEnum):
 
 class IngestResult(BaseModel):
     status: IngestStatus
+
+
+class BatchIngestItemResult(BaseModel):
+    index: int
+    status: IngestStatus
+    event_id: str | None = None
+
+
+class BatchIngestResult(BaseModel):
+    total: int
+    accepted: int
+    duplicate: int
+    dlq: int
+    results: list[BatchIngestItemResult]

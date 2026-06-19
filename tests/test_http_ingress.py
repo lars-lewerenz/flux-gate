@@ -60,3 +60,78 @@ async def test_ingest_invalid_json(client: AsyncClient) -> None:
     )
     assert response.status_code == 202
     assert response.json() == {"status": "dlq"}
+
+
+async def test_batch_ingest_all_accepted(client: AsyncClient) -> None:
+    payload = [
+        {
+            "event_id": "batch-http-1",
+            "timestamp": datetime(2026, 1, 1, tzinfo=UTC).isoformat(),
+            "source": "test",
+            "kind": "metric",
+            "payload": {},
+        },
+        {
+            "event_id": "batch-http-2",
+            "timestamp": datetime(2026, 1, 1, tzinfo=UTC).isoformat(),
+            "source": "test",
+            "kind": "metric",
+            "payload": {},
+        },
+    ]
+    response = await client.post("/ingest/batch", json=payload)
+    assert response.status_code == 201
+    body = response.json()
+    assert body["total"] == 2
+    assert body["accepted"] == 2
+    assert body["duplicate"] == 0
+    assert body["dlq"] == 0
+
+
+async def test_batch_ingest_with_dlq(client: AsyncClient) -> None:
+    payload = [
+        {
+            "event_id": "batch-http-dlq",
+            "timestamp": datetime(2026, 1, 1, tzinfo=UTC).isoformat(),
+            "source": "test",
+            "kind": "metric",
+            "payload": {},
+        },
+        {"event_id": "invalid"},
+    ]
+    response = await client.post("/ingest/batch", json=payload)
+    assert response.status_code == 202
+    body = response.json()
+    assert body["accepted"] == 1
+    assert body["dlq"] == 1
+
+
+@pytest.fixture
+async def small_batch_client(tmp_path: Path) -> AsyncIterator[AsyncClient]:
+    settings = Settings(duckdb_path=str(tmp_path / "small-batch.duckdb"), max_batch_size=1)
+    test_app = create_app(settings)
+    async with test_app.router.lifespan_context(test_app):
+        transport = ASGITransport(app=test_app)
+        async with AsyncClient(transport=transport, base_url="http://test") as ac:
+            yield ac
+
+
+async def test_batch_ingest_too_large(small_batch_client: AsyncClient) -> None:
+    payload = [
+        {
+            "event_id": "batch-too-large-1",
+            "timestamp": datetime(2026, 1, 1, tzinfo=UTC).isoformat(),
+            "source": "test",
+            "kind": "metric",
+            "payload": {},
+        },
+        {
+            "event_id": "batch-too-large-2",
+            "timestamp": datetime(2026, 1, 1, tzinfo=UTC).isoformat(),
+            "source": "test",
+            "kind": "metric",
+            "payload": {},
+        },
+    ]
+    response = await small_batch_client.post("/ingest/batch", json=payload)
+    assert response.status_code == 413
