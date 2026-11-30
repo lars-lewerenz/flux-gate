@@ -5,7 +5,7 @@ import pytest
 
 from flux_gate.dlq.store import DLQStore
 from flux_gate.models.events import IngestStatus
-from flux_gate.pipeline.processor import Processor
+from flux_gate.pipeline.processor import BatchTooLargeError, Processor
 from flux_gate.sinks.duckdb import DuckDBSink
 
 
@@ -96,5 +96,45 @@ async def test_batch_exceeds_limit(sink: DuckDBSink) -> None:
     batch = json.dumps(
         [_valid_event_dict("a"), _valid_event_dict("b"), _valid_event_dict("c")]
     ).encode()
-    with pytest.raises(ValueError, match="exceeds limit"):
+    with pytest.raises(BatchTooLargeError, match="exceeds limit"):
         await processor.ingest_batch(batch)
+
+
+async def test_invalid_utf8_routes_to_dlq(processor: Processor, sink: DuckDBSink) -> None:
+    result = await processor.ingest(b'\xff{"event_id": "x"}')
+    assert result.status == IngestStatus.DLQ
+    assert _dlq_count(sink) == 1
+
+
+async def test_lone_surrogate_routes_to_dlq(processor: Processor, sink: DuckDBSink) -> None:
+    payload = _valid_payload("evt-surrogate").replace(b'"value": 1', b'"value": "\\ud800"')
+    result = await processor.ingest(payload)
+    assert result.status == IngestStatus.DLQ
+    assert _dlq_count(sink) == 1
+
+
+async def test_batch_invalid_utf8_routes_to_dlq(processor: Processor) -> None:
+    result = await processor.ingest_batch(b"[\xff]")
+    assert result.total == 0
+    assert result.dlq == 1
+
+
+async def test_batch_lone_surrogate_item_does_not_stop_batch(processor: Processor) -> None:
+    bad = _valid_event_dict("batch-surrogate-2")
+    bad["payload"] = {"value": "\udc00"}
+    batch = json.dumps(
+        [_valid_event_dict("batch-surrogate-1"), bad, _valid_event_dict("batch-surrogate-3")]
+    ).encode()
+    result = await processor.ingest_batch(batch)
+    assert [item.status for item in result.results] == [
+        IngestStatus.ACCEPTED,
+        IngestStatus.DLQ,
+        IngestStatus.ACCEPTED,
+    ]
+
+
+def _dlq_count(sink: DuckDBSink) -> int:
+    assert sink._conn is not None
+    row = sink._conn.execute("SELECT COUNT(*) FROM dlq_events").fetchone()
+    assert row is not None
+    return int(row[0])

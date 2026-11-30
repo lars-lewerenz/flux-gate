@@ -6,7 +6,7 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from flux_gate.config import Settings
 from flux_gate.dlq.store import DLQStore
 from flux_gate.models.events import BatchIngestResult, IngestResult, IngestStatus
-from flux_gate.pipeline.processor import Processor
+from flux_gate.pipeline.processor import BatchTooLargeError, Processor
 from flux_gate.sinks.duckdb import DuckDBSink
 
 _STATUS_TO_CODE: dict[IngestStatus, int] = {
@@ -64,7 +64,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         raw = await request.body()
         try:
             result = await processor.ingest_batch(raw)
-        except ValueError as exc:
+        except BatchTooLargeError as exc:
             raise HTTPException(status_code=413, detail=str(exc)) from exc
         return Response(
             content=result.model_dump_json(),

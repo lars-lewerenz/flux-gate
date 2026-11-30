@@ -135,3 +135,36 @@ async def test_batch_ingest_too_large(small_batch_client: AsyncClient) -> None:
     ]
     response = await small_batch_client.post("/ingest/batch", json=payload)
     assert response.status_code == 413
+
+
+async def test_ingest_invalid_utf8(client: AsyncClient) -> None:
+    response = await client.post(
+        "/ingest",
+        content=b'\xff{"event_id": "x"}',
+        headers={"Content-Type": "application/json"},
+    )
+    assert response.status_code == 202
+    assert response.json() == {"status": "dlq"}
+
+
+async def test_ingest_lone_surrogate(client: AsyncClient) -> None:
+    response = await client.post(
+        "/ingest",
+        content=(
+            b'{"event_id": "http-surrogate", "timestamp": "2026-01-01T00:00:00Z",'
+            b' "source": "test", "kind": "metric", "payload": {"value": "\\ud800"}}'
+        ),
+        headers={"Content-Type": "application/json"},
+    )
+    assert response.status_code == 202
+    assert response.json() == {"status": "dlq"}
+
+
+async def test_batch_ingest_invalid_utf8(client: AsyncClient) -> None:
+    response = await client.post(
+        "/ingest/batch",
+        content=b"[\xff]",
+        headers={"Content-Type": "application/json"},
+    )
+    assert response.status_code == 202
+    assert response.json()["dlq"] == 1

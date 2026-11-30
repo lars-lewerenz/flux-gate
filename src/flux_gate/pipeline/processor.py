@@ -14,6 +14,10 @@ from flux_gate.models.events import (
 from flux_gate.sinks.duckdb import DuckDBSink
 
 
+class BatchTooLargeError(Exception):
+    """Raised when a batch contains more events than the configured limit."""
+
+
 class Processor:
     def __init__(
         self,
@@ -31,7 +35,9 @@ class Processor:
 
         try:
             data = json.loads(raw)
-        except json.JSONDecodeError as exc:
+            # DuckDB stores text as UTF-8, which cannot hold lone surrogates such as "\ud800".
+            json.dumps(data, ensure_ascii=False).encode("utf-8")
+        except (json.JSONDecodeError, UnicodeError) as exc:
             await self._dlq.write(text, str(exc))
             return IngestResult(status=IngestStatus.DLQ)
 
@@ -51,7 +57,7 @@ class Processor:
 
         try:
             data = json.loads(raw)
-        except json.JSONDecodeError as exc:
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
             await self._dlq.write(text, str(exc))
             return BatchIngestResult(total=0, accepted=0, duplicate=0, dlq=1, results=[])
 
@@ -61,7 +67,7 @@ class Processor:
 
         if len(data) > self._max_batch_size:
             msg = f"Batch size {len(data)} exceeds limit of {self._max_batch_size}"
-            raise ValueError(msg)
+            raise BatchTooLargeError(msg)
 
         results: list[BatchIngestItemResult] = []
         accepted = 0
