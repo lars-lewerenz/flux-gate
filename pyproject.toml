@@ -3,6 +3,8 @@ name = "flux-gate"
 version = "0.1.0"
 description = "High-performance async telemetry ingestion pipeline"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
     { name = "Lars Lewerenz", email = "git.lars.lewerenz@gmail.com" }
 ]
